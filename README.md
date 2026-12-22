@@ -15,3 +15,12 @@ python --version
 Place local source documents in `data/raw/`. Git ignores this directory.
 The initial evaluation examples are in `evaluation/datasets/sdufe_rag_seed.jsonl`.
 Review them against the linked source documents before scoring.
+
+See the [collection guide](docs/data_collection.md) for the public source list,
+sample downloads, cache behavior and additional student services and competition questions.
+
+```bash
+uv sync --locked
+uv run --locked python -m app.ingestion.collect --id cs-transfer-2025
+uv run --locked pytest -q
+```
