@@ -26,3 +26,5 @@ uv run --locked pytest -q
 ```
 
 See [document parsing and source checks](docs/document_parsing.md) to build a local snapshot from the full collection.
+
+The [chunking experiment](docs/chunking.md) compares 18 configurations and shows how to trace a text segment back to its source.
