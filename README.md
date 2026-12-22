@@ -24,3 +24,5 @@ uv sync --locked
 uv run --locked python -m app.ingestion.collect --id cs-transfer-2025
 uv run --locked pytest -q
 ```
+
+See [document parsing and source checks](docs/document_parsing.md) to build a local snapshot from the full collection.
