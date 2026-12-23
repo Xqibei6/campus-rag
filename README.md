@@ -30,3 +30,5 @@ See [document parsing and source checks](docs/document_parsing.md) to build a lo
 The [chunking experiment](docs/chunking.md) compares 18 configurations and shows how to trace a text segment back to its source.
 
 Use the [BGE-M3 sample](docs/day5_vectors.md) to encode a question and three passages on the local device.
+
+See [local Milvus setup](docs/milvus.md) for Docker Compose, snapshot publishing, metadata filters, NumPy comparisons and restart checks.
