@@ -32,3 +32,15 @@ The [chunking experiment](docs/chunking.md) compares 18 configurations and shows
 Use the [BGE-M3 sample](docs/day5_vectors.md) to encode a question and three passages on the local device.
 
 See [local Milvus setup](docs/milvus.md) for Docker Compose, snapshot publishing, metadata filters, NumPy comparisons and restart checks.
+
+## Local question answering
+
+Follow the [local demo setup and Week 1 review](docs/day7_prompt.md) to prepare
+the Milvus snapshot and Ollama model. Then ask one question in Chinese from WSL.
+
+```bash
+uv run --locked python -m scripts.day7_ask --prompt-file configs/day7_prompt_v2.txt --interactive
+```
+
+The terminal shows the answer and five retrieved sources. Check the cited passages
+for the correct year, transfer direction and deadline before relying on the answer.

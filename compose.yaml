@@ -22,5 +22,29 @@ services:
       retries: 6
     stop_grace_period: 60s
 
+  ollama:
+    profiles: ["generation"]
+    image: ollama/ollama:0.11.10
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ./models/ollama:/root/.ollama/models
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+      start_period: 10s
+
 volumes:
   milvus-data:
