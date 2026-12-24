@@ -44,3 +44,6 @@ uv run --locked python -m scripts.day7_ask --prompt-file configs/day7_prompt_v2.
 
 The terminal shows the answer and five retrieved sources. Check the cited passages
 for the correct year, transfer direction and deadline before relying on the answer.
+
+See the [Day 8 retrieval evaluation](docs/day8_retrieval.md) for the dataset split,
+evidence annotations, dense baseline metrics and failure analysis.
