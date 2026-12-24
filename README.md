@@ -47,3 +47,6 @@ for the correct year, transfer direction and deadline before relying on the answ
 
 See the [Day 8 retrieval evaluation](docs/day8_retrieval.md) for the dataset split,
 evidence annotations, dense baseline metrics and failure analysis.
+
+The [Day 9 BM25 comparison](evaluation/reports/day9_bm25.md) tracks when Chinese
+character and bigram retrieval recover evidence missing from the dense top five.
