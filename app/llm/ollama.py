@@ -16,7 +16,8 @@ def model_info(client: httpx.Client) -> dict:
     return {"model": model, "ollama": version, "options": OPTIONS}
 
 
-def ask(client: httpx.Client, question: str, *, system: str | None = None) -> dict:
+def ask(client: httpx.Client, question: str, *, system: str | None = None,
+        output_format: dict | None = None) -> dict:
     """Start a fresh chat every time. No labels or previous turns."""
     if not question.strip():
         raise ValueError("问题为空")
@@ -25,9 +26,12 @@ def ask(client: httpx.Client, question: str, *, system: str | None = None) -> di
         if not system.strip():
             raise ValueError("提示词为空")
         messages.insert(0, {"role": "system", "content": system})
-    response = client.post("/api/chat", json={
+    payload = {
         "model": MODEL, "stream": False, "options": OPTIONS, "messages": messages,
-    })
+    }
+    if output_format is not None:
+        payload["format"] = output_format
+    response = client.post("/api/chat", json=payload)
     response.raise_for_status()
     data = response.json()
     if not data.get("done") or not data.get("message", {}).get("content", "").strip():
