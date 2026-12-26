@@ -53,3 +53,6 @@ character and bigram retrieval recover evidence missing from the dense top five.
 
 See the [Day 10 hybrid retrieval experiment](evaluation/reports/day10_hybrid.md)
 for parallel retrieval, RRF traces, corpus controls and top-five regressions.
+
+The [Day 11 GPU reranking experiment](evaluation/reports/day11_rerank.md)
+compares evidence coverage and retrieval latency at different candidate depths.
