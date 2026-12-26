@@ -63,7 +63,7 @@ class BM25Index:
         }
         self.postings = dict(postings)
 
-    def search(self, question: str, k: int = 5) -> list[dict]:
+    def search(self, question: str, k: int = 5, *, allowed_ids: set[str] | None = None) -> list[dict]:
         """One vote per distinct query term. No padding with zero-score chunks."""
         if type(k) is not int or k < 1:
             raise ValueError("k 必须为正整数")
@@ -72,6 +72,8 @@ class BM25Index:
         scores = defaultdict(float)
         for term in sorted(set(tokenize(question, self.mode))):
             for key, tf in self.postings.get(term, ()):
+                if allowed_ids is not None and key not in allowed_ids:
+                    continue
                 scores[key] += self.idf[term] * tf * (self.k1 + 1) / (tf + self.norm[key])
         ranked = nsmallest(k, scores, key=lambda key: (-scores[key], key))
         return [{"id": key, "score": scores[key]} for key in ranked]

@@ -1,12 +1,17 @@
 """Exact dense retrieval with optional, explicit metadata constraints."""
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 from pymilvus import MilvusClient
 from pymilvus.exceptions import MilvusException
 
 from app.retrieval.milvus_store import DIMENSION, LIVE, METRIC, TIMEOUT, VECTOR_FIELD
+
+
+class SearchFilter(Protocol):
+    def expression(self) -> tuple[str, dict]: ...
 
 
 @dataclass(frozen=True)
@@ -41,7 +46,7 @@ def search_chunks(
     query: np.ndarray,
     k: int,
     *,
-    filters: MetadataFilter = MetadataFilter(),
+    filters: SearchFilter = MetadataFilter(),
 ) -> list[dict]:
     """Search one normalized query. Empty hits are distinct from a database failure."""
     if type(k) is not int or k <= 0:

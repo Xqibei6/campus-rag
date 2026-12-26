@@ -56,3 +56,6 @@ for parallel retrieval, RRF traces, corpus controls and top-five regressions.
 
 The [Day 11 GPU reranking experiment](evaluation/reports/day11_rerank.md)
 compares evidence coverage and retrieval latency at different candidate depths.
+
+Day 12 compares [transfer policy filters](evaluation/reports/day12_filters.md)
+and [chunk size and overlap](evaluation/reports/day12_chunks.md) in separate experiments.
