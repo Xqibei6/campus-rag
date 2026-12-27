@@ -6,11 +6,11 @@
 
 ```bash
 uv sync --locked
-docker compose --profile generation up -d ollama
-uv run --locked uvicorn app.api:app --host 127.0.0.1 --port 8000 --workers 1
+docker compose --profile generation up -d --wait milvus ollama
+CAMPUS_DENSE_BACKEND=milvus uv run --locked uvicorn app.api:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-仅检索和规则追问可以跳过第二条。浏览器访问 [交互文档](http://127.0.0.1:8000/docs)。另开一个终端执行下列请求。
+Milvus 模式要求 [已发布的向量集合](milvus.md) 与本地快照一致。服务启动时逐行校验，失败时终止启动。更换集合后重启 API，运行期间勿切换别名。省略环境变量时默认使用 snapshot，仅用本地检索和规则追问可跳过 Docker 启动。浏览器访问 [交互文档](http://127.0.0.1:8000/docs)。另开一个终端执行下列请求。
 
 ```bash
 curl -sS http://127.0.0.1:8000/health
@@ -41,8 +41,16 @@ hits 和 citations 共用字段 number、chunk_id、title、url、sections、tex
 
 ## 实现和局限
 
-- [服务层](../app/service.py)沿用 Day 14 快照路径。加载时校验原文和切块哈希、向量与块 ID 对齐。BGE-M3 使用 CPU，精排优先使用 CUDA。NumPy 全库内积和 BM25 各取 20 条，RRF 融合后精排前 12 条。此版本没有连接 Milvus，更新快照需要重启进程。
+- [服务层](../app/service.py)沿用 Day 14 快照路径。加载时校验原文和切块哈希、向量与块 ID 对齐。BGE-M3 使用 CPU，精排优先使用 CUDA。向量检索（Milvus 或 NumPy）和 BM25 各取 20 条，RRF 融合后精排前 12 条。Milvus 模式使用 campus_chunks 别名做向量检索，BM25 与精排使用匹配的本地快照。Milvus 出错不会自动回退。
 - 转专业关键词触发前筛和学院偏好，复用 Day 13 交表追问和逐项核证。其他主题允许使用非转专业证据，按已知年级检查引用。关键词可能漏掉隐含意图，也可能误判其他业务中的“转入”。未验证通用回答准确率。
 - [HTTP 层](../app/api.py)通过 lifespan 在每个进程启动时加载一次检索模型和索引，关闭时等待推理结束并关闭客户端。Ollama 自行管理生成模型。每加一个 worker 都会额外加载一套检索模型。
 - 事件循环处理 HTTP，独立单线程负责同步模型推理。超时只结束 HTTP 等待，计算可能继续，期间新推理返回 503，健康检查可用。任务结束后恢复接单。若底层永久卡住，需要运维干预。
-- [接口测试](../tests/test_api.py)使用小型检索数据和模拟上游，运行 `uv run --locked pytest -q tests/test_api.py`。本次真实 Uvicorn 本机验证中，健康检查与迎新检索成功，T10 返回两个年级的时限、引用和追问。依赖生成的两次请求返回 503，Docker 引擎启动失败，真实生成仍待联调。
+- [接口测试](../tests/test_api.py)使用小型检索数据和模拟上游，运行 `uv run --locked pytest -q tests/test_api.py`。
+
+## Day 15 补充联调
+
+首次联调因 Docker Desktop 引擎故障，两次生成请求均收到 503。恢复原有容器后，Milvus 别名 campus_chunks 指向 campus_chunks_v1，993 条记录与本地快照逐条一致。以 Milvus 模式启动 Uvicorn，Ollama 0.11.10 加载 qwen2.5:3b。上述四条请求均返回 200，T10 按年级给出两条引用并追问，志愿题回答两个专业志愿并引用第 1 条。
+
+补测「山财2026年手机预报到时申请绿色通道，填写信息后还要传材料吗？」时，模型草稿曾将移动端说明误标为第 2 或第 4 条，审核返回 insufficient。现在非转专业问题会排除明确冲突的平台章节，送入生成模型时保留检索编号。若草稿引文不匹配，仅在同文档、同章节且位置重叠的合格候选中尝试恢复。要求引文与问题至少共享连续四个字符，统一中文单双引号后只有一个候选块完整包含引文，再取原文重新核证。复测返回第 5 条移动端操作说明，要求上传附件。该规则只能校对摘录位置，不能证明一般语义蕴含。平台识别依赖关键词，未覆盖所有歧义。
+
+可用 `uv run --locked pytest -q tests/test_api.py tests/test_live_backend.py` 复测接口与后端选择。自动化测试使用替身，真实联调需同时检查进程日志中的 Milvus 搜索和容器中的 Ollama 请求。

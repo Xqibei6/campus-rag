@@ -30,14 +30,25 @@ def split_questions(question):
     return parts
 
 
+def _platform(text):
+    mobile = bool(re.search(r"手机|移动端", text))
+    desktop = bool(re.search(r"电脑|PC端", text, re.I))
+    if mobile != desktop:
+        return "mobile" if mobile else "desktop"
+
+
 def _eligible(question, hits, *, transfer_only=True):
     """Keep original evidence numbers even if some hits are out of scope."""
     scope = extract_transfer_scope(question)
+    platform = _platform(question)
     restricted = re.search(r"只看|只根据|仅根据|仅依据", question)
     sources = {c["source_id"] for c in COLLEGES if c["name"] in question}
     for i, hit in enumerate(hits, 1):
         row = hit["entity"]
         if not transfer_only:
+            section = _platform(" ".join(row["citation"]["sections"]))
+            if platform and section and platform != section:
+                continue
             if not scope.grades or row.get("applicable_grade") in (None, *scope.grades):
                 yield i, row["text"]
             continue
@@ -116,12 +127,45 @@ def propose(question, hits, client, *, transfer_only=True):
     drafts = []
     for part in split_questions(question):
         if sources:
-            prompt = render(question, hits) + "\n当前子问题：" + part
+            context = render(question, hits, allowed=None if transfer_only else sources)
+            prompt = context + "\n当前子问题：" + part
             draft = _parse(ask(client, prompt, system=SYSTEM, output_format=FORMAT))
         else:
             draft = {"supported": False, "quote": "", "citation": 0, "answer": ""}
         drafts.append(draft)
     return drafts
+
+
+def _locate_quote(part, draft, hits, sources):
+    """Recover a unique verbatim excerpt split off into an overlapping sibling chunk."""
+    number = draft["citation"]
+    if type(number) is not int or number not in sources or not draft["supported"]:
+        return draft
+    ref = hits[number - 1]["entity"]
+    meta = ref["citation"]
+    if not ref.get("doc_id") or not meta.get("sections"):
+        return draft
+    # One character per quote mark, so offsets still point into the original text.
+    marks = str.maketrans("‘’", "“”")
+    quote = draft["quote"].translate(marks)
+    answer = draft["answer"].strip().rstrip("。")
+    if not answer or not any(quote[j:j+4] in part for j in range(len(quote) - 3)):
+        return draft
+    matches = []
+    for i, text in sources.items():
+        row = hits[i - 1]["entity"]
+        other = row["citation"]
+        if (row.get("doc_id") != ref["doc_id"] or other.get("sections") != meta["sections"]
+                or min(meta["end"], other["end"]) <= max(meta["start"], other["start"])):
+            continue
+        pos = text.translate(marks).find(quote)
+        if pos >= 0:
+            matches.append((i, text[pos:pos + len(quote)]))
+    if len(matches) != 1:
+        return draft
+    index, original = matches[0]
+    # A recovered source authenticates text, not a model paraphrase.
+    return {**draft, "citation": index, "quote": original, "answer": original}
 
 
 def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True):
@@ -130,6 +174,12 @@ def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True
     parts = []
     for part, draft in zip(split_questions(question), drafts, strict=True):
         audit = audit_citation(question, part, draft, hits, sources) if verify_citations else None
+        if not transfer_only and audit and audit["quote_match"] == "mismatch":
+            located = _locate_quote(part, draft, hits, sources)
+            if located is not draft:
+                audit = audit_citation(question, part, located, hits, sources)
+                audit["original_citation"] = draft["citation"]
+                draft = located
         parts.append(_decision(part, draft, sources, audit))
 
     count = sum(p["supported"] for p in parts)

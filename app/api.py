@@ -48,6 +48,25 @@ class Answer(BaseModel):
     missing: list[str]
 
 
+class InspectQuery(Query):
+    strategy: Literal["dense", "hybrid"] = "hybrid"
+
+
+class Stage(BaseModel):
+    name: str
+    ms: float
+    ids: list[str]
+
+
+class Inspection(Answer):
+    strategy: Literal["dense", "hybrid"]
+    backend: Literal["milvus", "snapshot"]
+    stages: list[Stage]
+    hits: list[Source]
+    qa_ms: float
+    total_ms: float
+
+
 class Health(BaseModel):
     status: Literal["ok"]
     busy: bool
@@ -69,10 +88,21 @@ def search(service, question):
 
 
 def answer(service, question):
-    result = service.ask(question)
+    return format_answer(service.ask(question))
+
+
+def format_answer(result):
     return Answer(action=result["action"], answer=result["answer"],
                   missing=result.get("missing", []),
                   citations=[source(result["hits"], i) for i in result["citations"]])
+
+
+def inspect_answer(service, query):
+    trace = service.inspect_answer(query.question, query.strategy)
+    result = trace.pop("result")
+    hits = result["hits"]
+    return Inspection(**format_answer(result).model_dump(), **trace,
+                      hits=[source(hits, i) for i in range(1, len(hits) + 1)])
 
 
 ERRORS = {502: {"description": "推理失败或上游响应无效"},
@@ -131,6 +161,10 @@ def create_app(factory=load_service, *, timeout=60):
     @app.post("/ask", responses=ERRORS)
     async def ask(query: Query) -> Answer:
         return await app.state.infer(answer, query.question)
+
+    @app.post("/inspect", responses=ERRORS)
+    async def inspect(query: InspectQuery) -> Inspection:
+        return await app.state.infer(inspect_answer, query)
 
     return app
 

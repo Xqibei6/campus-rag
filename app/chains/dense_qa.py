@@ -10,10 +10,12 @@ from app.retrieval.search import search_chunks
 K = 5
 
 
-def render(question: str, hits: list[dict]) -> str:
+def render(question: str, hits: list[dict], *, allowed=None) -> str:
     """Expose evidence with stable, one-based numbers in retrieval order."""
     blocks = []
     for i, hit in enumerate(hits, 1):
+        if allowed is not None and i not in allowed:
+            continue
         entity = hit["entity"]
         citation = entity["citation"]
         fields = {"标题": citation["title"], "适用年级": entity["applicable_grade"],

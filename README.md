@@ -62,3 +62,6 @@ and [chunk size and overlap](evaluation/reports/day12_chunks.md) in separate exp
 
 See the [Day 15 FastAPI guide](docs/day15_api.md) for local retrieval, cited answers,
 request limits, and timeout behavior.
+
+Use the [Day 16 Gradio interface](docs/day16_ui.md) to compare answers, inspect
+per-stage retrieval ranks and timings, and follow citations to policy documents.
