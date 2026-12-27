@@ -1,10 +1,12 @@
 """One local, stateless Ollama chat call shared by both Day 7 runs."""
 
+import os
+
 import httpx
 
 MODEL = "qwen2.5:3b"
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 320}
-URL = "http://127.0.0.1:11434"
+URL = os.getenv("CAMPUS_OLLAMA_URL", "http://127.0.0.1:11434")
 
 
 def model_info(client: httpx.Client) -> dict:

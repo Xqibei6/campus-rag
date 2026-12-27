@@ -1,0 +1,74 @@
+# Overlay for the local Docker Desktop stack. Requires Compose >= 2.24.4.
+name: campus-rag-check
+
+x-runtime: &runtime
+  image: campus-rag:day17
+  pull_policy: never
+  user: "${CAMPUS_UID:-1000}:${CAMPUS_GID:-1000}"
+  init: true
+
+x-snapshot: &snapshot
+  - ./data/processed/documents.jsonl:/srv/data/processed/documents.jsonl:ro
+  - ./data/processed/chunks.jsonl:/srv/data/processed/chunks.jsonl:ro
+  - ./data/processed/day5_dense:/srv/data/processed/day5_dense:ro
+  - ./models/bge-m3:/srv/models/bge-m3:ro
+  - ./models/bge-reranker-v2-m3:/srv/models/bge-reranker-v2-m3:ro
+
+services:
+  milvus:
+    ports: !override []
+
+  seed:
+    <<: *runtime
+    profiles: ["setup"]
+    command: ["python", "-m", "app.ingestion.import_snapshot"]
+    environment:
+      CAMPUS_MILVUS_URI: http://milvus:19530
+    depends_on:
+      milvus:
+        condition: service_healthy
+    volumes: *snapshot
+    tmpfs:
+      - /srv/logs:mode=1777
+
+  api:
+    <<: *runtime
+    build: .
+    environment:
+      CAMPUS_DENSE_BACKEND: milvus
+      CAMPUS_MILVUS_URI: http://milvus:19530
+      CAMPUS_OLLAMA_URL: "${CAMPUS_OLLAMA_URL:-http://host.docker.internal:11434}"
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+      TOKENIZERS_PARALLELISM: "false"
+    depends_on:
+      milvus:
+        condition: service_healthy
+    volumes: *snapshot
+    ports:
+      - "127.0.0.1:${CAMPUS_API_PORT:-18000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+      start_period: 150s
+    stop_grace_period: 90s
+
+  ui:
+    <<: *runtime
+    command: ["python", "-m", "ui.main"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CAMPUS_API_URL: http://api:8000
+      CAMPUS_UI_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${CAMPUS_UI_PORT:-17860}:7860"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:7860/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+      start_period: 40s

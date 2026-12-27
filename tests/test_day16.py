@@ -7,7 +7,7 @@ import pytest
 
 from app.api import create_app
 from app.service import CampusService
-from ui.results import compare
+from ui.results import ask, render_answer
 
 
 def fixture_service():
@@ -63,31 +63,51 @@ def test_invalid_and_clarify():
         service.client.post.assert_not_called()
 
 
-def report(mode):
-    hit = {"number": 1, "chunk_id": mode, "text": "<script>", "sections": ["<img>"],
-           "title": "通知", "url": "javascript:alert(1)"}
-    return {"action": "answer", "answer": "<script>", "citations": [hit], "hits": [hit],
-            "strategy": mode, "backend": "milvus", "total_ms": 2, "qa_ms": 1,
-            "stages": [{"name": "dense", "ids": ["dense", "hybrid"], "ms": 1}]}
+def student_response():
+    ref = {"number": 5, "chunk_id": "internal_id", "text": "<script>原文",
+           "sections": ["<img>"], "title": "通知", "url": "https://student.sdufe.edu.cn/a"}
+    return {"action": "answer", "answer": "请上传附件。 [5]", "citations": [ref],
+            "hits": [{"text": "无关政策"}], "strategy": "hybrid", "total_ms": 1234}
 
 
-def test_comparison_highlights_both_and_escapes_untrusted_text():
+def test_students_only_submit_a_question_and_see_cited_sources():
     client = Mock()
-    client.post.side_effect = [httpx.Response(200, json=report(s)) for s in ["dense", "hybrid"]]
-    output = list(compare(" <iframe> ", "compare", client))
-    assert [c.kwargs["json"] for c in client.post.call_args_list] == [
-        {"strategy": s, "question": "<iframe>"} for s in ["dense", "hybrid"]]
-    rendered = output[-1]
-    assert rendered.count('class="highlight"') == 4
-    assert all(t not in rendered for t in ["<iframe>", "<script>", "<img>", "javascript:"])
-    assert "&lt;script&gt;" in rendered
+    client.post.return_value = httpx.Response(200, json=student_response())
+    pending, result = list(ask(" <iframe> ", client))
+    client.post.assert_called_once_with("/ask", json={"question": "<iframe>"})
+    assert "正在查阅" in pending
+    assert "请上传附件。 [1]" in result and "[5]" not in result
+    assert "https://student.sdufe.edu.cn/a" in result and "&lt;script&gt;原文" in result
+    for hidden in ("internal_id", "无关政策", "hybrid", "1234", "<script>", "<iframe>", "<img>"):
+        assert hidden not in result
+
+
+def test_clarification_keeps_two_distinct_references():
+    data = student_response()
+    data["citations"].append({**data["citations"][0], "number": 2, "url": "javascript:alert(1)"})
+    data.update(action="clarify", answer="2025级 [5]\n2023级 [2]\n请问是哪一级？")
+    html = render_answer("哪天交？", data)
+    assert "2025级 [1]\n2023级 [2]" in html
+    assert "上方原问题" in html and "javascript:" not in html
 
 
 @pytest.mark.parametrize("error", [httpx.Response(503), httpx.Response(504),
-                                   httpx.Response(422), httpx.Response(200, json={})])
-def test_partial_failure_preserves_other_result(error):
+                                   httpx.Response(422), httpx.Response(200, json={}),
+                                   httpx.ConnectError("private")])
+def test_student_errors_are_actionable(error):
     client = Mock()
-    client.post.side_effect = [error, httpx.Response(200, json=report("hybrid"))]
-    assert "已回答" in list(compare("迎新", "compare", client))[-1]
-    assert "请输入" in next(compare(" ", "dense", client))
-    assert client.post.call_count == 2
+    client.post.side_effect = [error]
+    result = list(ask("迎新", client))[-1]
+    assert 'role="alert"' in result
+    assert all(word not in result for word in ("private", "FastAPI", "日志", "模型"))
+    assert "请输入" in next(ask(" ", client))
+    client.post.assert_called_once()
+
+
+@pytest.mark.parametrize("action", ["partial", "insufficient"])
+def test_missing_evidence_shows_help_without_unrelated_documents(action):
+    data = student_response()
+    data.update(action=action, citations=[], answer="未找到相关规定。")
+    result = render_answer("怎么办？", data)
+    assert "未找到相关规定" in result and "负责办理的部门" in result
+    assert "无关政策" not in result and "校方文件" not in result

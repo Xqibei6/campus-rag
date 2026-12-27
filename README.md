@@ -63,5 +63,8 @@ and [chunk size and overlap](evaluation/reports/day12_chunks.md) in separate exp
 See the [Day 15 FastAPI guide](docs/day15_api.md) for local retrieval, cited answers,
 request limits, and timeout behavior.
 
-Use the [Day 16 Gradio interface](docs/day16_ui.md) to compare answers, inspect
-per-stage retrieval ranks and timings, and follow citations to policy documents.
+Use the [student interface](docs/day16_ui.md) to ask policy questions, read
+cited excerpts, and open the original university notices.
+
+The [Day 17 Docker guide](docs/day17_docker.md) runs the student UI, API and Milvus
+in a separate Compose project while reusing the host's Ollama service.

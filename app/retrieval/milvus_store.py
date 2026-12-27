@@ -1,10 +1,12 @@
 """Create or validate the CampusRAG Milvus collection without replacing data."""
 
+import os
+
 from pymilvus import DataType, MilvusClient
 
 from app.retrieval.embedding import DIMENSION
 
-URI = "http://127.0.0.1:19530"
+URI = os.getenv("CAMPUS_MILVUS_URI", "http://127.0.0.1:19530")
 COLLECTION = "campus_chunks_v1"
 LIVE = "campus_chunks"
 VECTOR_FIELD = "embedding"

@@ -1,0 +1,17 @@
+**
+!pyproject.toml
+!uv.lock
+!app/
+app/**
+!app/**/*.py
+!ui/
+ui/**
+!ui/*.py
+!ui/style.css
+!ui/campus.svg
+!configs/
+configs/**
+!configs/transfer_colleges.json
+!deploy/
+deploy/**
+!deploy/cpu_requirements.py
