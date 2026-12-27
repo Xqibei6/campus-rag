@@ -59,3 +59,6 @@ compares evidence coverage and retrieval latency at different candidate depths.
 
 Day 12 compares [transfer policy filters](evaluation/reports/day12_filters.md)
 and [chunk size and overlap](evaluation/reports/day12_chunks.md) in separate experiments.
+
+See the [Day 15 FastAPI guide](docs/day15_api.md) for local retrieval, cited answers,
+request limits, and timeout behavior.

@@ -30,13 +30,17 @@ def split_questions(question):
     return parts
 
 
-def _eligible(question, hits):
+def _eligible(question, hits, *, transfer_only=True):
     """Keep original evidence numbers even if some hits are out of scope."""
     scope = extract_transfer_scope(question)
     restricted = re.search(r"只看|只根据|仅根据|仅依据", question)
     sources = {c["source_id"] for c in COLLEGES if c["name"] in question}
     for i, hit in enumerate(hits, 1):
         row = hit["entity"]
+        if not transfer_only:
+            if not scope.grades or row.get("applicable_grade") in (None, *scope.grades):
+                yield i, row["text"]
+            continue
         if row.get("topic") != "转专业" or not scope.matches(row):
             continue
         if restricted and sources and row.get("source_id") not in sources:
@@ -106,9 +110,9 @@ def _parse(response):
     return draft
 
 
-def propose(question, hits, client):
+def propose(question, hits, client, *, transfer_only=True):
     """Generate once so the experiment can compare decisions on identical drafts."""
-    sources = dict(_eligible(question, hits))
+    sources = dict(_eligible(question, hits, transfer_only=transfer_only))
     drafts = []
     for part in split_questions(question):
         if sources:
@@ -120,9 +124,9 @@ def propose(question, hits, client):
     return drafts
 
 
-def resolve(question, hits, drafts, *, verify_citations=True):
+def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True):
     """Only the offline ablation skips citation checks. Keep sufficiency rules fixed."""
-    sources = dict(_eligible(question, hits))
+    sources = dict(_eligible(question, hits, transfer_only=transfer_only))
     parts = []
     for part, draft in zip(split_questions(question), drafts, strict=True):
         audit = audit_citation(question, part, draft, hits, sources) if verify_citations else None
@@ -141,8 +145,9 @@ def resolve(question, hits, drafts, *, verify_citations=True):
             "citations": list(dict.fromkeys(citations))}
 
 
-def assess(question, hits, client):
-    return resolve(question, hits, propose(question, hits, client))
+def assess(question, hits, client, *, transfer_only=True):
+    drafts = propose(question, hits, client, transfer_only=transfer_only)
+    return resolve(question, hits, drafts, transfer_only=transfer_only)
 
 
 def build_evidence_chain(retrieve, client):
