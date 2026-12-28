@@ -39,7 +39,10 @@ def _check_fact(part, quote, answer):
         return "weight_mismatch"
     if "志愿" in part and re.search("几个|多少|几项", part):
         value = _count(quote)
-        return "count_match" if value and value == _count(answer) else "count_mismatch"
+        # A short answer is allowed only for this field, never for the quote.
+        short = re.fullmatch(r"([一二两三四五六七八九十]|[0-9]+)个[。.]?", answer)
+        claimed = _DIGITS.get(short[1], short[1]) if short else _count(answer)
+        return "count_match" if value and value == claimed else "count_mismatch"
     if "会议号" in part:
         numbers = re.findall(r"会议号(?:为|是|:)?(\d{3,})", quote)
         if numbers:

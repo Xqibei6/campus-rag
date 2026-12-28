@@ -6,14 +6,13 @@ import os
 import re
 from time import perf_counter
 
-import httpx
 import numpy as np
 from pymilvus import MilvusClient
 
 from app.chains.evidence import assess
 from app.chains.transfer_qa import build_transfer_chain
 from app.ingestion.import_snapshot import load_rows, matches
-from app.llm.ollama import URL
+from app.llm.backend import generation_client
 from app.retrieval.bm25 import BM25Index
 from app.retrieval.embedding import DenseEncoder
 from app.retrieval.hybrid import fuse
@@ -123,6 +122,8 @@ def load_service():
         raise ValueError("CAMPUS_DENSE_BACKEND 仅支持 snapshot 或 milvus")
     rows = load_rows()
     with ExitStack() as cleanup:
+        client = generation_client()
+        cleanup.callback(client.close)
         milvus = None
         if backend == "milvus":
             milvus = MilvusClient(uri=URI, timeout=TIMEOUT)
@@ -131,8 +132,6 @@ def load_service():
                 raise RuntimeError("Milvus 与本地快照不一致，拒绝混用")
         encoder = DenseEncoder(device="cpu")
         scorer = CrossEncoder()
-        client = httpx.Client(base_url=URL, timeout=45, trust_env=False)
-        cleanup.callback(client.close)
         service = CampusService(rows, encoder, scorer, client, milvus=milvus)
         cleanup.pop_all()
         return service

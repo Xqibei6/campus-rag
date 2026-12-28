@@ -75,3 +75,13 @@ def test_channel_supported_but_question_unanswered():
 def test_unknown_semantics_are_flagged_for_review():
     p = replay("如何申请？", "请提交申请表。", "请提交申请表。")
     assert p["draft_audit"]["fact_check"] == "review"
+
+
+@pytest.mark.parametrize(("answer", "ok"), [
+    ("两个", True), ("2个。", True), ("三个", False), ("两个以上", False),
+    ("两个名额", False), ("两个或三个", False),
+])
+def test_short_choice_count_still_requires_quoted_quantity(answer, ok):
+    p = replay("能填几个志愿？", "可以同时选择填报二个志愿专业。", answer)
+    assert p["supported"] is ok
+    assert not replay("能填几个志愿？", "有两个名额。", answer)["supported"]
