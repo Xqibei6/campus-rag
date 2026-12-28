@@ -3,6 +3,7 @@
 import re
 import unicodedata
 
+from app.chains.transfer_facts import asks_weight
 from app.retrieval.transfer import extract_transfer_scope
 
 
@@ -32,12 +33,12 @@ def _count(text):
 
 def _check_fact(part, quote, answer):
     """Compare narrowly specified fields. A match is not whole-answer entailment."""
-    if "面试" in part and "总成绩" in part and "占" in part:
-        weight = re.search(r"面试(?:成绩)?占(?:总成绩的?)?(\d+(?:\.\d+)?%)", quote)
-        if weight and re.findall(r"\d+(?:\.\d+)?%", answer) == [weight[1]]:
+    if asks_weight(part):
+        weights = re.findall(r"面试(?:成绩)?占(?:总成绩的?)?(\d+(?:\.\d+)?%)", quote)
+        if len(weights) == 1 and re.findall(r"\d+(?:\.\d+)?%", answer) == weights:
             return "weight_match"
         return "weight_mismatch"
-    if "志愿" in part and re.search("几个|多少|几项", part):
+    if "志愿" in part and re.search("几个|多少|几项|数量", part):
         value = _count(quote)
         # A short answer is allowed only for this field, never for the quote.
         short = re.fullmatch(r"([一二两三四五六七八九十]|[0-9]+)个[。.]?", answer)

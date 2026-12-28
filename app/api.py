@@ -1,9 +1,10 @@
-"""Local, single-worker HTTP interface for CampusRAG."""
+"""Local, bounded HTTP interface for CampusRAG."""
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 import logging
+from time import monotonic
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -11,7 +12,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.chains.evidence import split_questions
-from app.service import load_service
+from app.service import inference_deadline, load_service
 
 log = logging.getLogger(__name__)
 
@@ -106,32 +107,56 @@ def inspect_answer(service, query):
 
 
 ERRORS = {502: {"description": "推理失败或上游响应无效"},
-          503: {"description": "推理任务正在运行或生成服务不可用"},
+          503: {"description": "等待队列已满或生成服务不可用"},
           504: {"description": "推理超时"}}
 
 
-def create_app(factory=load_service, *, timeout=60):
+def create_app(factory=load_service, *, timeout=60, workers=2, queue_size=2):
+    if type(workers) is not int or workers < 1 or type(queue_size) is not int or queue_size < 0:
+        raise ValueError("执行位须为正整数，等待位须为非负整数")
+
     @asynccontextmanager
     async def lifespan(app):
         loop = asyncio.get_running_loop()
-        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="campus") as worker:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="campus") as worker:
             service = await loop.run_in_executor(worker, factory)
-            app.state.busy = False
+            slots = asyncio.BoundedSemaphore(workers)
+            jobs = set()
+            app.state.admitted = 0
 
             def finished(future):
-                app.state.busy = False
+                jobs.discard(future)
+                slots.release()
+                app.state.admitted -= 1
                 if not future.cancelled():
-                    future.exception()  # Also consume errors after a client timeout.
+                    future.exception()  # Consume late errors after an HTTP timeout.
+
+            def execute(operation, question, deadline):
+                token = inference_deadline.set(deadline)
+                try:
+                    if monotonic() >= deadline:
+                        raise TimeoutError
+                    return operation(service, question)
+                finally:
+                    inference_deadline.reset(token)
 
             async def infer(operation, question):
-                if app.state.busy:
-                    raise HTTPException(503, "推理繁忙，请稍后重试")
-                job = loop.run_in_executor(worker, operation, service, question)
-                app.state.busy = True
-                job.add_done_callback(finished)
+                # Admission is atomic on this event loop. Never enqueue in the
+                # executor until a worker is available.
+                if app.state.admitted >= workers + queue_size:
+                    raise HTTPException(503, "等待队列已满，请稍后重试")
+                app.state.admitted += 1
+                deadline = monotonic() + timeout
+                acquired = False
+                job = None
                 try:
-                    # Timing out the HTTP wait cannot stop a synchronous GPU operation.
-                    return await asyncio.wait_for(asyncio.shield(job), timeout)
+                    async with asyncio.timeout(timeout):
+                        await slots.acquire()
+                        acquired = True
+                        job = loop.run_in_executor(worker, execute, operation, question, deadline)
+                        jobs.add(job)
+                        job.add_done_callback(finished)
+                        return await asyncio.shield(job)
                 except (TimeoutError, httpx.TimeoutException) as exc:
                     raise HTTPException(504, "推理超时") from exc
                 except httpx.ConnectError as exc:
@@ -139,12 +164,18 @@ def create_app(factory=load_service, *, timeout=60):
                 except Exception as exc:
                     log.exception("CampusRAG inference failed")
                     raise HTTPException(502, "推理失败或上游响应无效") from exc
+                finally:
+                    # Once dispatched, only actual completion releases capacity.
+                    if job is None:
+                        if acquired:
+                            slots.release()
+                        app.state.admitted -= 1
 
             app.state.infer = infer
             try:
                 yield
             finally:
-                # Queued after any still-running inference, on the same thread.
+                await asyncio.gather(*jobs, return_exceptions=True)
                 await loop.run_in_executor(worker, service.close)
                 del app.state.infer
 
@@ -152,7 +183,7 @@ def create_app(factory=load_service, *, timeout=60):
 
     @app.get("/health")
     async def health() -> Health:
-        return Health(status="ok", busy=app.state.busy)
+        return Health(status="ok", busy=app.state.admitted > 0)
 
     @app.post("/retrieve", responses=ERRORS)
     async def retrieve(query: Query) -> SearchResult:

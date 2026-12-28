@@ -115,7 +115,7 @@ def test_timeout_keeps_worker_busy_and_health_responsive():
     service = Mock()
     service.retrieve.side_effect = block
     query = {"question": "查资料"}
-    with TestClient(create_app(lambda: service, timeout=.25)) as client:
+    with TestClient(create_app(lambda: service, timeout=.25, workers=1, queue_size=0)) as client:
         with ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(client.post, "/retrieve", json=query)
             try:
@@ -140,3 +140,27 @@ def test_invalid_upstream_reference_never_indexes_from_end():
     with TestClient(create_app(lambda: service)) as client:
         response = client.post("/ask", json={"question": "说明？"})
         assert response.status_code == 502
+
+
+def test_second_retrieval_can_progress_during_generation(monkeypatch):
+    started, release = Event(), Event()
+    service = service_with([row("a", "请上传附件")], {})
+
+    def slow_generation(*args, **kwargs):
+        assert service.generation_slot.locked()
+        started.set()
+        assert release.wait(5)
+        return {"action": "answer", "answer": "请上传附件。", "citations": [1]}
+
+    monkeypatch.setattr("app.service.assess", slow_generation)
+    query = {"question": "需要什么材料？"}
+    with TestClient(create_app(lambda: service)) as client:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(client.post, "/ask", json=query)
+            try:
+                assert started.wait(2)
+                assert client.post("/retrieve", json=query).status_code == 200
+                assert not first.done()
+            finally:
+                release.set()
+            assert first.result().status_code == 200

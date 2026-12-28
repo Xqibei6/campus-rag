@@ -1,15 +1,18 @@
 """One immutable Day 5 snapshot and one pair of encoders per API process."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 import logging
 import os
 import re
-from time import perf_counter
+from threading import Lock
+from time import monotonic, perf_counter
 
 import numpy as np
 from pymilvus import MilvusClient
 
-from app.chains.evidence import assess
+from app.chains.evidence import assess, split_questions
+from app.chains.transfer_facts import cover_fields, paired_fields
 from app.chains.transfer_qa import build_transfer_chain
 from app.ingestion.import_snapshot import load_rows, matches
 from app.llm.backend import generation_client
@@ -22,12 +25,44 @@ from app.retrieval.rerank import CrossEncoder, rerank
 from app.retrieval.transfer import extract_transfer_scope, select_transfer_hits
 
 
+inference_deadline = ContextVar("inference_deadline", default=None)
+
+
+@contextmanager
+def stage(lock):
+    """Do not start another expensive stage after the request budget expires."""
+    deadline = inference_deadline.get()
+    if deadline is None:
+        with lock:
+            yield
+        return
+    if not lock.acquire(timeout=max(0, deadline - monotonic())):
+        raise TimeoutError
+    try:
+        if monotonic() >= deadline:
+            raise TimeoutError
+        yield
+    finally:
+        lock.release()
+
+
 def is_transfer(question):
     return bool(re.search(r"转专业|转入|转出|转到|转进|转回|交表|转系", question))
 
 
 class CampusService:
+    # Only offline comparisons disable clause selection and extractive answers.
+    paired_evidence = True
+
+    def transfer_query(self, question):
+        return is_transfer(question) or bool(
+            self.paired_evidence and paired_fields(question, split_questions(question))
+        )
+
     def __init__(self, rows, encoder, scorer, client, *, milvus=None):
+        self.embedding_slot = Lock()
+        self.rerank_slot = Lock()
+        self.generation_slot = Lock()
         self.encoder = encoder
         self.scorer = scorer
         self.client = client
@@ -41,7 +76,8 @@ class CampusService:
         self.chain = build_transfer_chain(self.retrieve, self.generate)
 
     def dense_search(self, question, scope, allowed):
-        vector = self.encoder.encode([question])[0]
+        with stage(self.embedding_slot):
+            vector = self.encoder.encode([question])[0]
         if self.milvus is not None:
             hits = search_chunks(self.milvus, vector, 20, filters=scope or MetadataFilter())
             if any(h["id"] not in self.rows for h in hits):
@@ -62,7 +98,7 @@ class CampusService:
         if strategy not in ("dense", "hybrid"):
             raise ValueError("未知的检索策略")
         start = perf_counter()
-        scope = extract_transfer_scope(question) if is_transfer(question) else None
+        scope = extract_transfer_scope(question) if self.transfer_query(question) else None
         allowed = ({k for k, row in self.rows.items() if scope.matches(row)}
                    if scope else None)
         dense = self.dense_search(question, scope, allowed)
@@ -77,19 +113,25 @@ class CampusService:
             pool = fuse(dense, sparse)
             record("rrf", start, pool)
             start = perf_counter()
-            result = rerank(question, pool, self.rows, self.scorer, candidate_k=12)
+            with stage(self.rerank_slot):
+                result = rerank(question, pool, self.rows, self.scorer, candidate_k=12)
             record("rerank", start, result["candidates"])
             hits = result["hits"]
             if scope:
                 start = perf_counter()
-                hits = select_transfer_hits(result["candidates"], self.rows, scope)["hits"]
+                fields = paired_fields(question, split_questions(question)) if self.paired_evidence else ()
+                ranked = select_transfer_hits(result["candidates"], self.rows, scope,
+                                              top_k=12 if fields else 5)["hits"]
+                hits = cover_fields(ranked, self.rows, fields, scope.grades[0]) if fields else ranked
                 record("scope", start, hits)
         return [{"id": h["id"], "entity": self.rows[h["id"]]} for h in hits]
 
     def generate(self, question, hits):
         if not hits:
             return {"action": "insufficient", "answer": "未检索到相关资料。", "citations": []}
-        return assess(question, hits, self.client, transfer_only=is_transfer(question))
+        with stage(self.generation_slot):
+            return assess(question, hits, self.client, transfer_only=self.transfer_query(question),
+                          paired_evidence=self.paired_evidence)
 
     def ask(self, question):
         return self.chain.invoke(question)

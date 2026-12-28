@@ -54,7 +54,7 @@ def ask(question, client):
     if not question or len(question) > 500:
         yield '<div class="note">请输入 1 到 500 字的问题。</div>'
         return
-    yield '<div class="note" role="status">正在查阅学校文件…</div>'
+    yield '<div class="note" role="status">正在查阅学校文件，高峰时可能需要排队，请勿重复提交。</div>'
     try:
         response = client.post("/ask", json={"question": question})
         if response.is_success:

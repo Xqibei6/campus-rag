@@ -5,6 +5,7 @@ import re
 
 from app.chains.citations import audit_citation, normalize
 from app.chains.dense_qa import render
+from app.chains.transfer_facts import asks_weight, extract, paired_fields
 from app.chains.transfer_qa import build_transfer_chain
 from app.llm.backend import ask
 from app.retrieval.transfer import COLLEGES, extract_transfer_scope
@@ -27,6 +28,10 @@ def split_questions(question):
     parts = [s.strip() for s in parts if s.strip(" ？?\n\t")]
     if not parts:
         raise ValueError("问题为空")
+    if len(parts) == 1 and "转专业" in question:
+        pair = re.split(r"(?<=志愿数量)(?:以及|和)(?=[^？?]*面试)", parts[0])
+        if len(pair) == 2 and paired_fields(question, pair):
+            return pair
     return parts
 
 
@@ -83,8 +88,7 @@ def _decision(part, draft, sources, audit):
                                   "quota_only", i)
         return result(False, "根据现有资料无法保证个人录取结果。", "no_guarantee")
 
-    asks_weight = "面试" in part and "总成绩" in part and "占" in part
-    if asks_weight and not any("面试" in t and "%" in normalize(t) for t in sources.values()):
+    if asks_weight(part) and not any("面试" in t and "%" in normalize(t) for t in sources.values()):
         return result(False, "缺少适用的成绩构成条款，无法确定面试占总成绩的比例。", "missing_weight")
     if not draft["supported"]:
         return result(False, "现有资料无法确定。", "missing")
@@ -195,9 +199,18 @@ def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True
             "citations": list(dict.fromkeys(citations))}
 
 
-def assess(question, hits, client, *, transfer_only=True):
-    drafts = propose(question, hits, client, transfer_only=transfer_only)
-    return resolve(question, hits, drafts, transfer_only=transfer_only)
+def assess(question, hits, client, *, transfer_only=True, paired_evidence=True):
+    fields = paired_fields(question, split_questions(question)) if transfer_only and paired_evidence else ()
+    if fields:
+        grade = extract_transfer_scope(question).grades[0]
+        drafts = [extract(field, hits, grade) for field in fields]
+    else:
+        drafts = propose(question, hits, client, transfer_only=transfer_only)
+    result = resolve(question, hits, drafts, transfer_only=transfer_only)
+    result["route"] = "extractive" if fields else "model"
+    if not any(_eligible(question, hits, transfer_only=transfer_only)):
+        result["route"] = "no_sources"
+    return result
 
 
 def build_evidence_chain(retrieve, client):

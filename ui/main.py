@@ -47,7 +47,7 @@ def build():
                 btn.click(lambda t=text: (t, ''), outputs=[question, output], queue=False, api_name=False)
         gr.HTML('<div class="foot">回答仅供参考，办理时请以适用年级的学校通知为准。</div>', padding=False)
         gr.on([send.click, question.submit], run, question, output,
-              show_progress="hidden", concurrency_limit=1, api_name=False)
+              show_progress="hidden", concurrency_limit=5, api_name=False)
     return page
 
 
@@ -55,5 +55,5 @@ if __name__ == "__main__":
     art = quote((ROOT / "campus.svg").read_text())
     css = (ROOT / "style.css").read_text().replace("__CAMPUS__", art)
     host = os.getenv("CAMPUS_UI_HOST", "127.0.0.1")
-    build().queue(max_size=8).launch(server_name=host, server_port=7860,
+    build().queue(max_size=2).launch(server_name=host, server_port=7860,
                                     share=False, css=css, footer_links=[], ssr_mode=False)
