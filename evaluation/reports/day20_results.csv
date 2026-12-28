@@ -1,0 +1,23 @@
+split,id,expected,actual,ranks,cited_ranks,cited_chunk_prefixes,elapsed_ms,answer
+new-dev,D01,answer,insufficient,[1],[None],,2285.3,现有资料无法核实该回答。
+new-dev,D02,answer,answer,[1],[1],f7cdc8eb0203,1896.1,面试会全程录像。 [1]
+new-dev,D03,answer,answer,[1],[1],aebaf82eed8a,1499.6,计算机与人工智能学院 [1]
+new-dev,D04,answer,answer,[1],[1],7ce36c861dab,1775.2,学生需要扫码以下二维码加入学院转专业QQ群咨询。 [1]
+new-dev,D05,answer,answer,[2],[1],e3e03816af66,1789.3,面向2025级在籍在校普通本科学生。 [2]
+new-dev,D06,answer,answer,[3],[1],6dc5ec9c0f26,1922.9,从高中起的教育经历开始填 [3]
+new-dev,D07,answer,answer,[1],[1],1f2b32373795,1697.5,6.入伍信息 / 仔细阅读入伍确认信息，需要入伍的学生选择“是”并提交。 [1]
+new-dev,D08,answer,answer,[1],[1],6dc5ec9c0f26,1803.2,线上扫码向中标厂家交费。 [1]
+new-dev,D09,answer,answer,[1],[1],e357c10a2c3d,1612.8,各参赛队伍自行承担 [1]
+new-dev,D10,answer,answer,[1],[1],9fe029fc4107,1586.3,省赛奖项由山东省大学生数学建模竞赛组委会统一评定并颁发证书。 [1]
+new-dev,D11,answer,answer,[3],[1],331a10b38a6d,1355.6,应以QQ群通知为准 [3]
+new-dev,D12,answer,answer,[2],[1],7cf09778200f,1984.7,仅参加校赛的队伍需向校赛指定邮箱提交答卷。 [2]
+final,H01,answer,insufficient,"[1, 2]","[None, None]",,2240.1,现有资料无法核实该回答。
+final,H02,answer,answer,[1],[1],7260c0b9d317,1925.9,辅导员或其他同学 [1]
+final,H03,answer,insufficient,[1],[None],,2459.7,现有资料无法核实该回答。
+final,H04,answer,answer,[2],[1],425905ff537d,2330.3,录取通知书、居民身份证、准考证 [2]
+final,H05,answer,answer,[2],[1],425905ff537d,3039.8,录取通知书、高考报名照片和国家人口库照片 [2]
+final,H06,answer,answer,"[1, 1]","[1, 1]","b54471117c71,8d45ee20448d",4302.1,山财2026级资格初审结束后学院先建哪两张名单？ / 新生入学资格初审完毕后，各学院建立报到入学新生名单和未报到入学新生名单。 [1] / 复查后再建哪张？ / 已报到入学但资格审查存疑学生名单 [5]
+final,H07,answer,answer,[1],[1],21affd2f1af6,2000.0,不算个人作品。 [2]
+final,H08,answer,insufficient,[1],[None],,2021.0,现有资料无法核实该回答。
+final,H09,answer,partial,"[1, 1]","[1, 1]",6158dfe30398,2965.8,山财2026年第19届3D大赛校内选拔按什么比例定晋级名额？ / 现有资料无法核实该回答。 / 一个二级学院有上限吗？ / 同一个二级学院晋级数量不超过20个。 [1]
+final,H10,answer,answer,[1],[1],ef1748bf359a,1995.2,不符合要求。 [1]
