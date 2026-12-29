@@ -5,6 +5,7 @@ import unicodedata
 
 from langchain_core.runnables import RunnableBranch, RunnableLambda
 
+from app.chains.versions import version_plan
 from app.retrieval.transfer import COLLEGES, extract_transfer_scope
 
 
@@ -73,6 +74,22 @@ def clarify_submission(question: str, hits: list[dict]) -> dict | None:
             "citations": citations}
 
 
+def clarify_scope(question, hits):
+    deadline = clarify_submission(question, hits)
+    if deadline:
+        return deadline
+    scope = extract_transfer_scope(question)
+    if (not scope.grades and scope.direction and (scope.college or scope.preferred)
+            and re.search(r"面试.*(?:占|权重|比例)", question)):
+        grades = {h["entity"].get("applicable_grade") for h in hits
+                  if h["entity"].get("topic") == "转专业"}
+        if len(grades - {None}) > 1:
+            return {"action": "clarify", "missing": ["入学年级"], "citations": [],
+                    "answer": "检索到多个年级的转专业方案。请问你是哪一级入学的学生？"}
+
+    return version_plan(question, hits).clarification
+
+
 def build_transfer_chain(retrieve, generate):
     """Use ranked Day 7 style hits. Both live retrieval and fixed replay are supported."""
     def prepare(question):
@@ -80,7 +97,7 @@ def build_transfer_chain(retrieve, generate):
             raise ValueError("问题为空")
         hits = retrieve(question)
         return {"question": question, "hits": hits,
-                "clarification": clarify_submission(question, hits)}
+                "clarification": clarify_scope(question, hits)}
 
     def respond(item):
         return {**item, **item["clarification"]}

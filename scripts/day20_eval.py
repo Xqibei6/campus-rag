@@ -16,13 +16,20 @@ DATA = Path("data/processed")
 LOCK = Path("evaluation/day20_freeze.json")
 
 
-def datasets():
+def case_sets():
+    """Check the tracked questions without requiring a local document snapshot."""
     dev = expanded() + read(ROOT / "day20_dev.jsonl")
     final = read(ROOT / "holdout/final.jsonl")
     check_split(dev, final)
-    check_annotations(dev + final, read(DATA / "documents.jsonl"))
     if len({q["question"].strip() for q in dev}) != len(dev):
         raise ValueError("开发集问句重复")
+    return dev, final
+
+
+def datasets():
+    """Scoring also requires every annotation to match the local sources."""
+    dev, final = case_sets()
+    check_annotations(dev + final, read(DATA / "documents.jsonl"))
     return dev, final
 
 

@@ -5,8 +5,12 @@ import re
 
 from app.chains.citations import audit_citation, normalize
 from app.chains.dense_qa import render
+from app.chains.grounding import (ambiguous_limit, comparison_sides, grounded,
+                                  table_row, timed_pair)
+from app.chains.reuse import reconcile, render_parts
 from app.chains.transfer_facts import asks_weight, extract, paired_fields
 from app.chains.transfer_qa import build_transfer_chain
+from app.chains.versions import version_plan
 from app.llm.backend import ask
 from app.retrieval.transfer import COLLEGES, extract_transfer_scope
 
@@ -45,12 +49,15 @@ def _platform(text):
 def _eligible(question, hits, *, transfer_only=True):
     """Keep original evidence numbers even if some hits are out of scope."""
     scope = extract_transfer_scope(question)
+    versions = version_plan(question, hits) if not transfer_only else None
     platform = _platform(question)
     restricted = re.search(r"只看|只根据|仅根据|仅依据", question)
     sources = {c["source_id"] for c in COLLEGES if c["name"] in question}
     for i, hit in enumerate(hits, 1):
         row = hit["entity"]
         if not transfer_only:
+            if i not in versions.allowed:
+                continue
             section = _platform(" ".join(row["citation"]["sections"]))
             if platform and section and platform != section:
                 continue
@@ -172,6 +179,34 @@ def _locate_quote(part, draft, hits, sources):
     return {**draft, "citation": index, "quote": original, "answer": original}
 
 
+def _ground_item(item, question, hits, sources):
+    """Keep draft and its audit intact. A replacement needs its own check."""
+    part, draft, audit = item["question"], item["draft"], item["draft_audit"]
+    located = grounded(part, draft, hits, sources, audit)
+    n = draft["citation"]
+    if not located and audit["quote_match"] == "mismatch" and audit["scope_ok"]:
+        row = table_row(part, draft, sources[n])
+        if row:
+            located = n, row
+    if located:
+        n, span = located
+        replacement = dict(draft, citation=n, answer=span, quote=span)
+        checked = audit_citation(question, part, replacement, hits, sources)
+        if checked["quote_match"] == "exact" and checked["fact_check"] == "review":
+            if ambiguous_limit(part, span):
+                item.update(supported=False, citation=n, reason="ambiguous_limit",
+                            text="原文的两个区间在该数值处重叠，无法确定适用哪条规定。请向发布部门确认。"
+                                 + "\n" + span, source_audit=checked)
+                return
+            display = draft["answer"] if draft["answer"] == span + "。" else span
+            item.update(supported=True, text=display, citation=n, reason="source_excerpt",
+                        source_audit=checked)
+            return
+    if item["supported"]:
+        item.update(supported=False, text="现有资料无法核实该回答。", citation=0,
+                    reason="unsupported_summary")
+
+
 def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True):
     """Only the offline ablation skips citation checks. Keep sufficiency rules fixed."""
     sources = dict(_eligible(question, hits, transfer_only=transfer_only))
@@ -184,23 +219,30 @@ def resolve(question, hits, drafts, *, verify_citations=True, transfer_only=True
                 audit = audit_citation(question, part, located, hits, sources)
                 audit["original_citation"] = draft["citation"]
                 draft = located
-        parts.append(_decision(part, draft, sources, audit))
+        item = _decision(part, draft, sources, audit)
+        if audit and item["reason"] in ("supported", "unverified_quote"):
+            if audit["fact_check"] in ("review", "unverified"):
+                _ground_item(item, question, hits, sources)
+        parts.append(item)
 
+    if verify_citations:
+        reconcile(question, parts, hits, sources)
     count = sum(p["supported"] for p in parts)
     action = "answer" if count == len(parts) else "partial" if count else "insufficient"
-    lines, citations = [], []
-    for p in parts:
-        prefix = p["question"] + "\n" if len(parts) > 1 else ""
-        ref = p["citation"]
-        if ref:
-            citations.append(ref)
-        lines.append(prefix + p["text"] + (f" [{ref}]" if ref else ""))
-    return {"action": action, "answer": "\n".join(lines), "parts": parts,
-            "citations": list(dict.fromkeys(citations))}
+    answer, citations = render_parts(parts)
+    return {"action": action, "answer": answer, "parts": parts, "citations": citations}
 
 
 def assess(question, hits, client, *, transfer_only=True, paired_evidence=True):
-    fields = paired_fields(question, split_questions(question)) if transfer_only and paired_evidence else ()
+    parts = split_questions(question)
+    if not transfer_only and len(parts) == 1 and comparison_sides(question):
+        sources = dict(_eligible(question, hits, transfer_only=False))
+        comparison = timed_pair(question, sources, hits)
+        if comparison:
+            return comparison
+        return {"action": "insufficient", "route": "time_comparison", "citations": [],
+                "answer": "现有资料无法同时核实两项时间。", "parts": []}
+    fields = paired_fields(question, parts) if transfer_only and paired_evidence else ()
     if fields:
         grade = extract_transfer_scope(question).grades[0]
         drafts = [extract(field, hits, grade) for field in fields]

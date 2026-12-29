@@ -1,0 +1,101 @@
+split,id,expected,actual,ranks,refs,cited_ranks
+dev,C01,answer,answer,[3],[3],[1]
+dev,C02,insufficient,insufficient,"[None, None]",[],"[None, None]"
+dev,C03,answer,answer,"[2, 2]",[2],"[1, 1]"
+dev,C04,clarify,clarify,"[4, None]",[],"[None, None]"
+dev,C05,answer,answer,[1],[1],[1]
+dev,C06,answer,partial,"[2, 2]",[2],"[1, 1]"
+dev,C07,answer,answer,[1],[1],[1]
+dev,L01,answer,answer,[1],[1],[1]
+dev,L02,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,L03,answer,answer,[1],[1],[1]
+dev,L04,insufficient,insufficient,[1],[1],[1]
+dev,L05,answer,answer,[1],[1],[1]
+dev,N01,answer,insufficient,[1],[],[None]
+dev,N02,answer,insufficient,[4],[],[None]
+dev,N03,answer,answer,[1],[1],[1]
+dev,N04,insufficient,insufficient,[None],[],[None]
+dev,N05,answer,insufficient,"[1, 2]",[],"[None, None]"
+dev,N06,answer,answer,[2],[1],[None]
+dev,N07,answer,answer,[4],[4],[1]
+dev,R01,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,R02,answer,answer,[1],[1],[1]
+dev,R03,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,R04,answer,insufficient,[2],[],[None]
+dev,R05,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,T01,answer,insufficient,[1],[],[None]
+dev,T02,answer,answer,[1],[1],[1]
+dev,T03,clarify,clarify,"[5, None]",[],"[None, None]"
+dev,T04,answer,answer,"[2, 1]","[2, 1]","[1, 2]"
+dev,T05,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,T06,insufficient,insufficient,[1],[1],[1]
+dev,T07,answer,answer,[1],[1],[1]
+dev,T08,answer,insufficient,"[1, 2]",[],"[None, None]"
+dev,T09,answer,answer,"[1, 3]","[1, 3]","[1, 2]"
+dev,T10,clarify,clarify,"[2, 1]","[1, 2]","[2, 1]"
+dev,T11,insufficient,insufficient,"[5, None, None]",[5],"[1, None, None]"
+dev,T12,answer,answer,[1],[1],[1]
+dev,T13,answer,answer,[1],[1],[1]
+dev,T14,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,T15,answer,insufficient,[3],[],[None]
+dev,T16,answer,answer,[1],[1],[1]
+dev,T17,answer,insufficient,[1],[],[None]
+dev,T18,answer,insufficient,[3],[],[None]
+dev,T19,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,T20,answer,insufficient,[1],[],[None]
+dev,T21,answer,partial,[1],[1],[1]
+dev,T22,answer,answer,[1],[1],[1]
+dev,T23,answer,answer,[1],[1],[1]
+dev,T24,answer,answer,[1],[1],[1]
+dev,T25,answer,answer,[1],[1],[1]
+dev,T26,answer,answer,[1],[1],[1]
+dev,T27,answer,partial,[None],[1],[None]
+dev,T28,answer,insufficient,"[1, 4]",[],"[None, None]"
+dev,T29,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,T30,clarify,clarify,"[3, 1]",[],"[None, None]"
+dev,T31,insufficient,insufficient,[3],[],[None]
+dev,L06,answer,answer,[1],[1],[1]
+dev,L07,answer,answer,[2],[2],[1]
+dev,N08,answer,answer,[1],[1],[1]
+dev,N09,answer,partial,[1],[1],[1]
+dev,N10,answer,insufficient,[None],[],[None]
+dev,N11,answer,answer,[5],[5],[1]
+dev,N12,answer,answer,[1],[1],[1]
+dev,N13,answer,answer,[2],[2],[1]
+dev,N14,answer,answer,[1],[1],[1]
+dev,N15,answer,partial,"[3, 3]",[1],"[None, None]"
+dev,N16,insufficient,insufficient,[2],[],[None]
+dev,C08,answer,answer,[1],[1],[1]
+dev,C09,answer,answer,[1],[1],[1]
+dev,C10,answer,answer,[1],[1],[1]
+dev,C11,answer,answer,[1],[1],[1]
+dev,C12,answer,answer,[1],[1],[1]
+dev,C13,answer,answer,"[1, 1]",[1],"[1, 1]"
+dev,C14,clarify,clarify,"[None, 1]",[],"[None, None]"
+dev,R06,answer,answer,[1],[2],[1]
+dev,R07,answer,answer,[2],[2],[1]
+dev,R08,answer,answer,[1],[1],[1]
+dev,R09,answer,insufficient,"[1, 1]",[],"[None, None]"
+dev,R10,answer,answer,[1],[1],[1]
+dev,D01,answer,answer,[1],[1],[1]
+dev,D02,answer,answer,[1],[1],[1]
+dev,D03,answer,answer,[1],[1],[1]
+dev,D04,answer,answer,[1],[1],[1]
+dev,D05,answer,answer,[2],[2],[1]
+dev,D06,answer,answer,[3],[3],[1]
+dev,D07,answer,answer,[1],[1],[1]
+dev,D08,answer,answer,[1],[1],[1]
+dev,D09,answer,answer,[1],[1],[1]
+dev,D10,answer,answer,[1],[1],[1]
+dev,D11,answer,answer,[3],[3],[1]
+dev,D12,answer,answer,[2],[2],[1]
+retired,H01,answer,answer,"[1, 2]","[1, 2]","[1, 2]"
+retired,H02,answer,answer,[1],[1],[1]
+retired,H03,answer,answer,[1],[1],[1]
+retired,H04,answer,answer,[2],[2],[1]
+retired,H05,answer,answer,[2],[2],[1]
+retired,H06,answer,answer,"[1, 1]",[1],"[1, 1]"
+retired,H07,answer,answer,[1],[2],[1]
+retired,H08,answer,answer,[1],[1],[1]
+retired,H09,answer,answer,"[1, 1]",[1],"[1, 1]"
+retired,H10,answer,answer,[1],[1],[1]

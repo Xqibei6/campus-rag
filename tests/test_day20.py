@@ -3,13 +3,22 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.day20_eval import datasets, evaluate, measure
+from scripts.day20_eval import case_sets, datasets, evaluate, measure
 
 
 def test_dataset_sizes_and_split():
-    dev, final = datasets()
+    dev, final = case_sets()
     assert (len(dev), len(final)) == (90, 10)
     assert len({r["id"] for r in dev + final}) == 100
+
+
+def test_scoring_requires_source_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts.day20_eval.DATA", tmp_path)
+    with pytest.raises(FileNotFoundError, match="documents.jsonl"):
+        datasets()
+    (tmp_path / "documents.jsonl").write_text("")
+    with pytest.raises(ValueError, match="空数据或重复 doc_id"):
+        datasets()
 
 
 def example():

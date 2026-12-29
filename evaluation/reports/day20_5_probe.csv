@@ -1,0 +1,14 @@
+id,expected,actual,ranks,cited_ranks,sources,answer
+V01,answer,answer,[1],[1],['math-contest-17'],竞赛将于2025年11月8日(周六)上午9:00-11:30在参赛学生所在校区采用闭卷笔试形式进行。 [1]
+V02,answer,answer,[2],[None],['math-contest-16'],拟参赛学生需在山东省科协网站和我校竞赛负责人两个渠道同时报名，且保证两渠道报名信息完全一致才具备参赛资格。 [1]
+V03,answer,answer,[1],[1],['math-contest-16'],获奖者同时获颁国奖（预赛）和省奖两张证书，获奖比例分别不超过35%和40%。 [1]
+V04,answer,answer,[2],[1],['math-contest-16'],非数学类：微积分（高等数学）。 [2]
+V05,answer,partial,[1],[1],['student-handbook'],"按山财学生手册，闭架借阅可以自己到书架上拿书吗？
+2. 闭架方式闭架借阅，读者不能直接到书架上挑选书刊，必须先进行书目检索找到所需书刊，然后由工作人员传递才能借到书刊。 [1]
+具体怎么办？
+现有资料无法核实该回答。"
+V06,answer,answer,[1],[1],['student-handbook'],5. 馆际互借服务馆际互借服务是指图书馆之间、图书馆与其它信息机构之间提供文献的服务，是为读者提供所需而本馆没有的文献，是为了实现资源共享而开展的馆际间的协作服务。 [1]
+V07,clarify,answer,"[1, 2]","[None, 1]",['math-contest-17'],报名截止时间为9月1日晚9时。 [2]
+V08,clarify,answer,"[3, 2]","[None, 1]",['math-contest-17'],获奖者同时获颁国奖（预赛）和省奖两张证书，获奖比例不超过30%。 [2]
+V09,insufficient,insufficient,[None],[None],[],现有资料无法确定。
+V10,insufficient,insufficient,[None],[None],[],现有资料无法确定。
